@@ -2,7 +2,12 @@ import { StyleSheet } from 'react-native';
 import NativeArrangementView from './ArrangementViewNativeComponent';
 import NativePane from './ArrangementPaneNativeComponent';
 import { HingeContext, useHingeStore } from './hinge';
-import { LayoutContext, useLayoutStore, usePanesChange } from './layout';
+import {
+  LayoutContext,
+  PaneContext,
+  useLayoutStore,
+  usePanesChange,
+} from './layout';
 import { resolvePrimaryEdge } from './primaryEdge';
 import {
   ArrangementPrimary,
@@ -48,14 +53,14 @@ export function ArrangementView({
             pointerEvents="box-none"
             style={styles.pane}
           >
-            {primary}
+            <PaneContext value="primary">{primary}</PaneContext>
           </NativePane>
           <NativePane
             collapsable={false}
             pointerEvents="box-none"
             style={styles.pane}
           >
-            {secondary}
+            <PaneContext value="secondary">{secondary}</PaneContext>
           </NativePane>
         </NativeArrangementView>
       </LayoutContext>

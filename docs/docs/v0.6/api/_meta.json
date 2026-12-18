@@ -4,5 +4,6 @@
   "use-hinge-change",
   "use-hinge-selector",
   "system-layout-observer",
-  "use-arrangement-layout"
+  "use-arrangement-layout",
+  "use-pane-frame"
 ]
