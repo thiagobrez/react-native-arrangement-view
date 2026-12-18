@@ -11,11 +11,13 @@ import {
   createLayoutStore,
   describeLayout,
   LayoutContext,
+  PaneContext,
   useArrangementLayout,
   useLayoutStore,
+  usePaneFrame,
   usePanesChange,
 } from '../src/layout.ts';
-import type { ArrangementLayout } from '../src/types.ts';
+import type { ArrangementLayout, PaneFrame } from '../src/types.ts';
 
 (
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -180,5 +182,131 @@ test("the native view's report of the panes becomes the layout they show", async
     axis: null,
     isOverlapping: false,
   });
+  await act(() => root.unmount());
+});
+
+test('each pane reads its own frame, which keeps its identity until it moves', async () => {
+  const store = createLayoutStore();
+  const primaryFrames: (PaneFrame | null)[] = [];
+  const secondaryFrames: (PaneFrame | null)[] = [];
+  let onPanesChange!: ReturnType<typeof usePanesChange>;
+  function Reader({ into }: { into: (PaneFrame | null)[] }) {
+    into.push(usePaneFrame());
+    return null;
+  }
+  function Arrangement() {
+    onPanesChange = usePanesChange(store);
+    return createElement(
+      LayoutContext,
+      { value: store },
+      createElement(
+        PaneContext,
+        { value: 'primary' },
+        createElement(Reader, { into: primaryFrames })
+      ),
+      createElement(
+        PaneContext,
+        { value: 'secondary' },
+        createElement(Reader, { into: secondaryFrames })
+      )
+    );
+  }
+  let root!: ReactTestRenderer;
+  await act(() => {
+    root = create(createElement(Arrangement));
+  });
+  const report = (
+    primary: { x: number; y: number; width: number; height: number },
+    secondary: typeof primary | null
+  ) =>
+    act(() => {
+      onPanesChange({
+        nativeEvent: {
+          primary,
+          secondary: secondary ?? { x: 0, y: 0, width: 0, height: 0 },
+          secondaryVisible: secondary !== null,
+        },
+      } as Parameters<typeof onPanesChange>[0]);
+    });
+  const left = { x: 0, y: 0, width: 413, height: 880 };
+  const right = { x: 437, y: 0, width: 413, height: 880 };
+  await report(left, right);
+  await report({ ...left }, { ...right });
+  await report({ x: 0, y: 0, width: 850, height: 880 }, null);
+  assert.deepEqual(primaryFrames, [
+    null,
+    left,
+    { x: 0, y: 0, width: 850, height: 880 },
+  ]);
+  assert.deepEqual(secondaryFrames, [null, right, null]);
+  await act(() => root.unmount());
+});
+
+test('a pane that only moves renders its frame again, but the arrangement callback stays quiet', async () => {
+  const fromProp: ArrangementLayout[] = [];
+  let store!: ReturnType<typeof createLayoutStore>;
+  function Arrangement() {
+    store = useLayoutStore((layout) => fromProp.push(layout));
+    return null;
+  }
+  let root!: ReactTestRenderer;
+  await act(() => {
+    root = create(createElement(Arrangement));
+  });
+  const half = { left: 0, top: 0, width: 413, height: 880 };
+  await act(() =>
+    store.updateFrames({ primary: half, secondary: { ...half, left: 437 } })
+  );
+  await act(() =>
+    store.updateFrames({
+      primary: { ...half, width: 400 },
+      secondary: { ...half, left: 450, width: 400 },
+    })
+  );
+  assert.equal(fromProp.length, 1);
+  assert.equal(store.getFrame('primary')?.width, 400);
+  await act(() => root.unmount());
+});
+
+test('usePaneFrame outside a pane reads null', async () => {
+  const frames: (PaneFrame | null)[] = [];
+  function Stray() {
+    frames.push(usePaneFrame());
+    return null;
+  }
+  let root!: ReactTestRenderer;
+  await act(() => {
+    root = create(
+      createElement(
+        LayoutContext,
+        { value: createLayoutStore() },
+        createElement(Stray)
+      )
+    );
+  });
+  await act(() => root.unmount());
+  await act(() => {
+    root = create(createElement(Stray));
+  });
+  assert.deepEqual(frames, [null, null]);
+  await act(() => root.unmount());
+});
+
+test('the arrangement callback receives a layout the native view reported before it subscribed', async () => {
+  const fromProp: ArrangementLayout[] = [];
+  const half = { left: 0, top: 0, width: 413, height: 880 };
+  function Arrangement() {
+    const store = useLayoutStore((layout) => fromProp.push(layout));
+    if (!store.getSnapshot())
+      store.updateFrames({ primary: half, secondary: { ...half, left: 437 } });
+    return null;
+  }
+  let root!: ReactTestRenderer;
+  await act(() => {
+    root = create(createElement(Arrangement));
+  });
+  assert.deepEqual(fromProp, [
+    { secondaryVisible: true, axis: 'horizontal', isOverlapping: false },
+  ]);
   await act(() => root.unmount());
 });

@@ -1,7 +1,7 @@
 export { ArrangementView } from './ArrangementView';
 export { HingeObserver } from './HingeObserver';
 export { useHingeChange, useHingeSelector } from './hinge';
-export { useArrangementLayout } from './layout';
+export { useArrangementLayout, usePaneFrame } from './layout';
 export { SystemLayoutObserver } from './SystemLayoutObserver';
 export { useSystemLayout } from './systemLayout';
 export type { ArrangementSlotProps } from './slots';
@@ -20,6 +20,7 @@ export type {
   HingeState,
   HingeStatus,
   HorizontalEdge,
+  PaneFrame,
   PrimaryEdge,
   SystemLayout,
   SystemLayoutHandler,

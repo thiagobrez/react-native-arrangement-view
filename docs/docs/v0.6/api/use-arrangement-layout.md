@@ -20,6 +20,8 @@ function Dashboard() {
 
 To observe the layout from outside the panes, use `ArrangementView`'s `onArrangementLayoutChange` prop. It receives the same values without re-rendering the arrangement.
 
+To know how large the pane is, use [`usePaneFrame`](./use-pane-frame).
+
 ## ArrangementLayout
 
 The layout is `null` until the panes are first laid out.
