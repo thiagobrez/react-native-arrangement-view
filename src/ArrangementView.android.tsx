@@ -23,8 +23,6 @@ export function ArrangementView({
   axes = 'both',
   primaryEdge,
   onArrangementLayoutChange,
-  // iOS only: Android has no system placement for dialogs to follow.
-  presentationPane: _presentationPane,
   ...props
 }: ArrangementViewProps) {
   const [store, onHingeChange] = useHingeStore();

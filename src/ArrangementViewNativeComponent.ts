@@ -40,11 +40,6 @@ export interface NativeProps extends ViewProps {
     'auto' | 'top' | 'bottom',
     'auto'
   >;
-  /** iOS only: the pane that sheets and alerts open over while the panes are side by side. */
-  presentationPane?: CodegenTypes.WithDefault<
-    'auto' | 'primary' | 'secondary',
-    'auto'
-  >;
   /** Android only: which hinges the panes keep clear of. */
   hingePolicy?: CodegenTypes.WithDefault<
     'avoidSeparating' | 'alwaysAvoid' | 'neverAvoid',

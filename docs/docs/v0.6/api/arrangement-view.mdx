@@ -34,16 +34,15 @@ To adapt a pane's content to what the arrangement shows, such as whether the sec
 
 ## Props
 
-| Prop                                                                     | Default             | Meaning                                                                                           |
-| ------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------- |
-| [children](#children)                                                    | required            | One `ArrangementView.Primary` and one `ArrangementView.Secondary`                                 |
-| [`arrangement`](#arrangement)                                            | `"split"`           | `"split"` shares the space between the panes, `"overlay"` layers the primary over the secondary   |
-| [`axes`](#axes)                                                          | `"both"`            | The directions the panes may be placed in: `"both"`, `"horizontal"`, or `"vertical"`              |
-| [`primaryEdge`](#primaryedge)                                            | none                | The primary pane's side, such as `"trailing"`, `"top"`, or `["trailing", "top"]`                  |
-| [`presentationPane`](#presentationpane) <PlatformBadge platform="ios" /> | none                | The pane that sheets and alerts open over while the panes are side by side                        |
-| [`onArrangementLayoutChange`](#onarrangementlayoutchange)                | none                | Called with the [`ArrangementLayout`](./use-arrangement-layout#arrangementlayout) when it changes |
-| [`hingePolicy`](#hingepolicy) <PlatformBadge platform="android" />       | `"avoidSeparating"` | The hinges the panes keep clear of                                                                |
-| [`hingeGap`](#hingegap) <PlatformBadge platform="android" />             | `24`                | The space in dp between the panes around an avoided hinge                                         |
+| Prop                                                               | Default             | Meaning                                                                                           |
+| ------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------- |
+| [children](#children)                                              | required            | One `ArrangementView.Primary` and one `ArrangementView.Secondary`                                 |
+| [`arrangement`](#arrangement)                                      | `"split"`           | `"split"` shares the space between the panes, `"overlay"` layers the primary over the secondary   |
+| [`axes`](#axes)                                                    | `"both"`            | The directions the panes may be placed in: `"both"`, `"horizontal"`, or `"vertical"`              |
+| [`primaryEdge`](#primaryedge)                                      | none                | The primary pane's side, such as `"trailing"`, `"top"`, or `["trailing", "top"]`                  |
+| [`onArrangementLayoutChange`](#onarrangementlayoutchange)          | none                | Called with the [`ArrangementLayout`](./use-arrangement-layout#arrangementlayout) when it changes |
+| [`hingePolicy`](#hingepolicy) <PlatformBadge platform="android" /> | `"avoidSeparating"` | The hinges the panes keep clear of                                                                |
+| [`hingeGap`](#hingegap) <PlatformBadge platform="android" />       | `24`                | The space in dp between the panes around an avoided hinge                                         |
 
 ### children
 
@@ -135,22 +134,6 @@ Screen readers go through the panes in reading order, whichever is primary: with
 />
 
 See [The primary pane's side](../guide/how-panes-are-arranged#the-primary-panes-side) for how each platform applies it.
-
-### `presentationPane` <PlatformBadge platform="ios" />
-
-`"primary" | "secondary"`, default none.
-
-The pane that sheets and alerts open over while the panes are side by side. Without it, iOS decides: around a half-open hinge it opens a sheet or an alert on the leading side, whichever pane it belongs to.
-
-With a list in the primary pane and the picked row's detail in the secondary, `"secondary"` opens a New sheet or a Delete alert over the detail.
-
-```tsx
-<ArrangementView axes="horizontal" presentationPane="secondary">
-```
-
-- A sheet takes the pane's side through `UISheetPresentationController.preferredPlacement`, which needs iOS 27. A sheet that names its own `sourceView` or placement keeps it.
-- An alert from React Native's `Alert` opens centered over the pane, and only that pane dims. An alert presented from the app's own window is left to iOS.
-- Stacked panes, a hidden secondary pane, and a screen that is covered leave presentations to iOS.
 
 ### `onArrangementLayoutChange`
 
