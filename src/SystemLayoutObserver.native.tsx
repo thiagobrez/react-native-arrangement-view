@@ -27,6 +27,7 @@ export function SystemLayoutObserver({
   );
   return (
     <SystemLayoutContext value={store}>
+      {children}
       <NativeSystemLayoutObserver
         pointerEvents="none"
         accessibilityElementsHidden
@@ -37,7 +38,6 @@ export function SystemLayoutObserver({
         flatAtDegrees={threshold.flatAtDegrees}
         onSystemLayoutChange={onNativeChange}
       />
-      {children}
     </SystemLayoutContext>
   );
 }

@@ -42,7 +42,7 @@ The [Controls beside the fold](../examples/fold-controls) example keeps a toolba
 
 ## Mount it in the view you want observed
 
-The observer fills its parent with a hidden native view, behind its children, so it reports the parent's box. It takes no space and no touches, and puts no view around its children.
+The observer fills its parent with a hidden native view, after its children, so it reports the parent's box and code that looks for a screen's scroll view through first subviews, such as react-native-screens' scroll to top, still finds it. It takes no space and no touches, and puts no view around its children.
 
 Mount one wherever you need a view's coordinates: the whole screen, one column of a split view, or a row that opens menus. A view that doesn't contain the fold reports none.
 
