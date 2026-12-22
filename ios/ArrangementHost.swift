@@ -236,6 +236,21 @@ public final class RNArrangementHost: UIView {
   }
   required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
+  @objc public var presentationPane = "auto" {
+    didSet { PresentationPanes.track(self) }
+  }
+
+  /// The pane that presentations open over, while the panes are side by side.
+  func presentationTarget() -> UIView? {
+    let pane = presentationPane == "primary" ? model.primary : presentationPane == "secondary" ? model.secondary : nil
+    guard let pane, let other = presentationPane == "primary" ? model.secondary : model.primary,
+      pane.window != nil, other.window != nil else { return nil }
+    let frame = pane.convert(pane.bounds, to: self)
+    let otherFrame = other.convert(other.bounds, to: self)
+    let sideBySide = abs(frame.minY - otherFrame.minY) < 1 && !frame.intersects(otherFrame) && frame.width > 0
+    return sideBySide ? pane : nil
+  }
+
   @objc public func setPanes(_ primary: UIView?, secondary: UIView?) {
     if model.primary !== primary { model.primary = primary }
     if model.secondary !== secondary { model.secondary = secondary }
@@ -253,6 +268,7 @@ public final class RNArrangementHost: UIView {
   }
   public override func didMoveToWindow() {
     super.didMoveToWindow()
+    PresentationPanes.track(self)
     if window == nil {
       detachController()
     } else {

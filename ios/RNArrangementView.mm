@@ -84,6 +84,10 @@ using namespace facebook::react;
   if (next.primaryVerticalEdge == RNArrangementViewPrimaryVerticalEdge::Top) primaryVerticalEdge = @"top";
   if (next.primaryVerticalEdge == RNArrangementViewPrimaryVerticalEdge::Bottom) primaryVerticalEdge = @"bottom";
   [_host configure:arrangement axes:axes primaryEdge:primaryEdge primaryVerticalEdge:primaryVerticalEdge];
+  NSString *presentationPane = @"auto";
+  if (next.presentationPane == RNArrangementViewPresentationPane::Primary) presentationPane = @"primary";
+  if (next.presentationPane == RNArrangementViewPresentationPane::Secondary) presentationPane = @"secondary";
+  _host.presentationPane = presentationPane;
   [super updateProps:props oldProps:oldProps];
 }
 @end

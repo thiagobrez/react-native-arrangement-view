@@ -184,6 +184,12 @@ export interface ArrangementViewProps extends ViewProps {
    */
   primaryEdge?: PrimaryEdge | readonly [HorizontalEdge, VerticalEdge];
   /**
+   * iOS only. The pane that sheets and alerts open over while the panes are
+   * side by side, such as the detail beside a list. By default iOS decides:
+   * around a half-open hinge it opens them on the leading side.
+   */
+  presentationPane?: 'primary' | 'secondary';
+  /**
    * Called when the arrangement's layout changes, starting from its first.
    * Inside a pane, use `useArrangementLayout` instead.
    */
