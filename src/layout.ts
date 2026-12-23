@@ -68,7 +68,6 @@ export function createLayoutStore() {
     secondary: null,
   };
   const listeners = new Set<() => void>();
-  const notify = () => listeners.forEach((listener) => listener());
   return {
     getSnapshot: () => current,
     getFrame: (pane: Pane) => frames[pane],
@@ -77,11 +76,6 @@ export function createLayoutStore() {
       return () => {
         listeners.delete(listener);
       };
-    },
-    update(next: ArrangementLayout | null) {
-      if (sameLayout(next, current)) return;
-      current = next;
-      notify();
     },
     updateFrames(next: PaneFrames) {
       const primary = keepFrame(frames.primary, next.primary);
@@ -95,7 +89,7 @@ export function createLayoutStore() {
       const layout = describeLayout(next);
       if (!sameLayout(layout, current)) current = layout;
       else if (!moved) return;
-      notify();
+      listeners.forEach((listener) => listener());
     },
   };
 }

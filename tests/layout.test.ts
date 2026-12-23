@@ -89,23 +89,19 @@ test('the layout says whether the secondary pane shows, along which axis, and wh
   }
 });
 
+const half = { left: 0, top: 0, width: 413, height: 880 };
+const sideBySide = { primary: half, secondary: { ...half, left: 437 } };
+const primaryAlone = { primary: { ...half, width: 850 }, secondary: null };
+
 test('the store starts unknown and notifies only when the layout changes', () => {
   const store = createLayoutStore();
   assert.equal(store.getSnapshot(), null);
   let notifications = 0;
   store.subscribe(() => notifications++);
-  store.update({
-    secondaryVisible: true,
-    axis: 'horizontal',
-    isOverlapping: false,
-  });
-  store.update({
-    secondaryVisible: true,
-    axis: 'horizontal',
-    isOverlapping: false,
-  });
+  store.updateFrames(sideBySide);
+  store.updateFrames(sideBySide);
   assert.equal(notifications, 1);
-  store.update({ secondaryVisible: false, axis: null, isOverlapping: false });
+  store.updateFrames(primaryAlone);
   assert.equal(notifications, 2);
 });
 
@@ -131,10 +127,8 @@ test('the hook and the arrangement callback receive each known layout', async ()
     axis: 'horizontal',
     isOverlapping: false,
   } as const;
-  await act(() => store.update(side));
-  await act(() =>
-    store.update({ secondaryVisible: false, axis: null, isOverlapping: false })
-  );
+  await act(() => store.updateFrames(sideBySide));
+  await act(() => store.updateFrames(primaryAlone));
   assert.deepEqual(fromPane, [
     null,
     side,
@@ -253,7 +247,6 @@ test('a pane that only moves renders its frame again, but the arrangement callba
   await act(() => {
     root = create(createElement(Arrangement));
   });
-  const half = { left: 0, top: 0, width: 413, height: 880 };
   await act(() =>
     store.updateFrames({ primary: half, secondary: { ...half, left: 437 } })
   );
@@ -294,7 +287,6 @@ test('usePaneFrame outside a pane reads null', async () => {
 
 test('the arrangement callback receives a layout the native view reported before it subscribed', async () => {
   const fromProp: ArrangementLayout[] = [];
-  const half = { left: 0, top: 0, width: 413, height: 880 };
   function Arrangement() {
     const store = useLayoutStore((layout) => fromProp.push(layout));
     if (!store.getSnapshot())
