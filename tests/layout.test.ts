@@ -182,3 +182,23 @@ test("the native view's report of the panes becomes the layout they show", async
   });
   await act(() => root.unmount());
 });
+
+test('the arrangement callback receives a layout the native view reported before it subscribed', async () => {
+  const fromProp: ArrangementLayout[] = [];
+  const side = {
+    secondaryVisible: true,
+    axis: 'horizontal',
+    isOverlapping: false,
+  } as const;
+  function Arrangement() {
+    const store = useLayoutStore((layout) => fromProp.push(layout));
+    if (!store.getSnapshot()) store.update(side);
+    return null;
+  }
+  let root!: ReactTestRenderer;
+  await act(() => {
+    root = create(createElement(Arrangement));
+  });
+  assert.deepEqual(fromProp, [side]);
+  await act(() => root.unmount());
+});

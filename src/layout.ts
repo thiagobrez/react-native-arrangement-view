@@ -105,14 +105,15 @@ const frame = ({ x, y, width, height }: NativeRect): Frame => ({
 export function useLayoutStore(onChange?: ArrangementLayoutHandler) {
   const [store] = useState(createLayoutStore);
   const callback = useLatest(onChange);
-  useEffect(
-    () =>
-      store.subscribe(() => {
-        const layout = store.getSnapshot();
-        if (layout) callback.current?.(layout);
-      }),
-    [store, callback]
-  );
+  useEffect(() => {
+    const report = () => {
+      const layout = store.getSnapshot();
+      if (layout) callback.current?.(layout);
+    };
+    const unsubscribe = store.subscribe(report);
+    report();
+    return unsubscribe;
+  }, [store, callback]);
   return store;
 }
 
