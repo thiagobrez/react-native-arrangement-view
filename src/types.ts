@@ -159,8 +159,6 @@ export type ArrangementLayout = Readonly<{
   isOverlapping: boolean;
 }>;
 export type ArrangementLayoutHandler = (layout: ArrangementLayout) => void;
-/** A pane's place in its ArrangementView: points on iOS, dp on Android. */
-export type PaneFrame = Rect;
 export interface ArrangementViewProps extends ViewProps {
   /**
    * Exactly one `ArrangementView.Primary` and one `ArrangementView.Secondary`.

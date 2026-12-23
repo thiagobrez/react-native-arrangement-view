@@ -30,7 +30,7 @@ It also takes the [`View` props](https://reactnative.dev/docs/view#props), such 
 
 The component adds no safe-area padding. Place it within the safe area supplied by your screen/navigation container, or handle insets in your content.
 
-To adapt a pane's content to what the arrangement shows, such as whether the secondary pane is on screen, use [`useArrangementLayout`](./use-arrangement-layout) inside a pane, or `onArrangementLayoutChange` outside the panes. To size a pane's content to the pane rather than the window, use [`usePaneFrame`](./use-pane-frame).
+To adapt a pane's content to what the arrangement shows, such as whether the secondary pane is on screen, use [`useArrangementLayout`](./use-arrangement-layout) inside a pane, or `onArrangementLayoutChange` outside the panes. To size content to its pane, [mount a `SystemLayoutObserver` in the pane](./system-layout-observer#size-content-to-a-pane).
 
 ## Props
 
