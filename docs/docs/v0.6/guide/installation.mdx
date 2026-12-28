@@ -14,11 +14,13 @@ Then link it on iOS with CocoaPods:
 cd ios && pod install
 ```
 
-Or, in an app set up for React Native's [experimental Swift Package Manager support](https://reactnative.dev/blog/2026/10/19/react-native-0.88#experimental-swift-package-manager-support) (0.88 or later), link it with Swift Package Manager instead:
+Or link it with [Swift Package Manager](https://reactnative.dev/blog/2026/12/09/react-native-0.89), which new React Native 0.89 apps use by default. On 0.89, `npx react-native run-ios` links it before it builds. On 0.88, link it yourself:
 
 ```sh
 cd ios && npx react-native spm
 ```
+
+Your app's iOS deployment target must be 16.4 or later. The React Native template sets 15.1, so raise `IPHONEOS_DEPLOYMENT_TARGET` in the Xcode project first.
 
 :::warning
 Expo Go is not supported. Use a development build (`npx expo run:ios`, `npx expo run:android`).

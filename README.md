@@ -18,7 +18,7 @@ yarn add react-native-arrangement-view
 # if using CocoaPods
 cd ios && pod install
 
-# if using Experimental Swift Package Manager support
+# if using Swift Package Manager on React Native 0.88 (0.89 links it when you run the app)
 cd ios && npx react-native spm
 ```
 
