@@ -8,11 +8,17 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.window.layout.FoldingFeature
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.WritableMap
+import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactPointerEventsView
 import com.facebook.react.uimanager.RootViewUtil
 import com.facebook.react.uimanager.ThemedReactContext
 
 class SystemLayoutObserverView(private val reactContext: ThemedReactContext) :
-  View(reactContext), WindowFolds.Listener {
+  View(reactContext), ReactPointerEventsView, WindowFolds.Listener {
+
+  // React Native reads pointerEvents from the view, and a plain View has none, so it would take every
+  // touch meant for the children mounted before it.
+  override val pointerEvents = PointerEvents.NONE
 
   internal var stagedHalfOpenAtDegrees = -1.0
   internal var stagedFlatAtDegrees = -1.0
