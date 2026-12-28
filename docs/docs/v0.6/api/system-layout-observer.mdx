@@ -42,7 +42,7 @@ The [Controls beside the fold](../examples/fold-controls) example keeps a toolba
 
 ## Mount it in the view you want observed
 
-The observer fills its parent with a hidden native view, behind its children, so it reports the parent's box. It takes no space and no touches, and puts no view around its children.
+The observer fills its parent with a hidden native view, after its children, so it reports the parent's box and code that looks for a screen's scroll view through first subviews, such as react-native-screens' scroll to top, still finds it. It takes no space and no touches, and puts no view around its children.
 
 Mount one wherever you need a view's coordinates: the whole screen, one column of a split view, or a row that opens menus. A view that doesn't contain the fold reports none.
 
@@ -66,6 +66,34 @@ return (
 ```
 
 `onSystemLayoutChange` gets each new layout, starting from the first. It never gets one equal to the last.
+
+## Size content to a pane
+
+In an [`ArrangementView`](./arrangement-view), `useWindowDimensions()` is the wrong measure for a card or a grid that fills its pane: on an open iPhone Duo, a pane is about half the window. Mount an observer in the pane, and take the safe area off the pane's size:
+
+```tsx
+function DeckPane() {
+  return (
+    <View style={{ flex: 1 }}>
+      <SystemLayoutObserver>
+        <Deck />
+      </SystemLayoutObserver>
+    </View>
+  );
+}
+
+function Deck() {
+  const window = useWindowDimensions();
+  const layout = useSystemLayout();
+  const width = layout
+    ? layout.width - layout.safeArea.left - layout.safeArea.right
+    : window.width;
+
+  return <Card width={width} />;
+}
+```
+
+Keep the observer mounted while the pane's content changes. Content that mounts later then has the size on its first render.
 
 ## When the first report arrives
 
