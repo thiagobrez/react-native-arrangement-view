@@ -1,0 +1,152 @@
+---
+description: 'A React Native book reader for foldables, built on react-native-pager-view: single pages on a closed device, two-page spreads around the hinge once it opens, and page controls in tabletop.'
+---
+
+import { PostureShots } from '../../../components/PostureShots';
+
+# Book reader
+
+A book whose pages turn with [react-native-pager-view](https://github.com/callstack/react-native-pager-view). Closed, the device shows one page at a time. Open, it shows two facing pages with the gutter on the hinge, and a swipe turns both. In tabletop posture, the page stands on the upper half, and the lower half has page controls. The full example is in the [example app](https://github.com/thiagobrez/react-native-arrangement-view/tree/main/apps/example-expo/src/examples/book-reader).
+
+## Keep the arrangement outside the pager
+
+It is tempting to make each pager page an `ArrangementView` with two book pages. That works until the device is half-open. The hinge stays put on the display while the pages slide, so an arrangement inside a page keeps moving its split to follow the hinge, and the text reflows throughout the swipe.
+
+Instead, the example renders one empty arrangement behind the pager. It stays still, and tells the screen whether two pages fit and how wide each one is:
+
+```tsx
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import PagerView from 'react-native-pager-view';
+import { ArrangementView } from 'react-native-arrangement-view';
+
+function Book() {
+  const [spreads, setSpreads] = useState(false);
+  const [leftWidth, setLeftWidth] = useState<number>();
+  const [rightWidth, setRightWidth] = useState<number>();
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <ArrangementView
+          style={{ flex: 1 }}
+          axes="horizontal"
+          onArrangementLayoutChange={({ secondaryVisible }) =>
+            setSpreads(secondaryVisible)
+          }
+        >
+          <ArrangementView.Primary>
+            <View
+              style={{ flex: 1 }}
+              onLayout={(event) => setLeftWidth(event.nativeEvent.layout.width)}
+            />
+          </ArrangementView.Primary>
+          <ArrangementView.Secondary>
+            <View
+              style={{ flex: 1 }}
+              onLayout={(event) =>
+                setRightWidth(event.nativeEvent.layout.width)
+              }
+            />
+          </ArrangementView.Secondary>
+        </ArrangementView>
+      </View>
+      <PagerView key={spreads ? 'spreads' : 'pages'} style={{ flex: 1 }}>
+        {/* Single pages, or spreads laid out to the two widths */}
+      </PagerView>
+    </View>
+  );
+}
+```
+
+`axes="horizontal"` lets the pages sit side by side only, never stacked.
+
+In this version, `onArrangementLayoutChange` can miss the first layout if it arrives very early. A reader opened on an unfolded device then stays on single pages until the layout next changes. This is fixed in 0.6.
+
+The `key` starts a new pager when the number of pages changes. The example also passes it an `initialPage`, so the reader stays on the same page: unfolding on page 4 opens pages 3 and 4, and folding a spread keeps its left page.
+
+## Spreads
+
+A spread is a row of two pages. Whatever the widths leave between them is the space the arrangement keeps clear around the hinge:
+
+```tsx
+function Spread({ left, leftWidth, rightWidth }: SpreadProps) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+      }}
+    >
+      <View style={{ width: leftWidth || '50%', flexShrink: 1 }}>
+        <Page index={left} />
+      </View>
+      <View style={{ width: rightWidth || '50%', flexShrink: 1 }}>
+        <Page index={left + 1} />
+      </View>
+    </View>
+  );
+}
+```
+
+The new widths can arrive just after the spread first renders. Until then, `'50%'` and `flexShrink` keep both pages on screen.
+
+## Page controls in tabletop
+
+The pager and the arrangement behind it are the secondary pane of an outer overlay, with the controls as its primary pane. An overlay separates its panes only at a half-open hinge, and with `axes="vertical"` only at a horizontal one, so `axis` is `"vertical"` in tabletop posture and nowhere else:
+
+```tsx
+function BookReader() {
+  const [tabletop, setTabletop] = useState(false);
+
+  return (
+    <ArrangementView
+      style={{ flex: 1 }}
+      arrangement="overlay"
+      axes="vertical"
+      onArrangementLayoutChange={({ axis }) => setTabletop(axis === 'vertical')}
+    >
+      <ArrangementView.Primary>
+        {tabletop && <Remote />}
+      </ArrangementView.Primary>
+      <ArrangementView.Secondary>
+        <Book />
+      </ArrangementView.Secondary>
+    </ArrangementView>
+  );
+}
+```
+
+In the other postures the controls' pane is empty and in front of the pager, and touches go through it. In tabletop, the example always shows single pages, because a spread on the upper half would be too short to read.
+
+## Back gesture
+
+On iOS 26 and later, the stack's back gesture works anywhere on the screen, and takes over drags on the page scrubber. The example's screen turns that off:
+
+```tsx
+<Stack.Screen
+  name="book-reader"
+  component={BookReader}
+  options={{ fullScreenGestureEnabled: false }}
+/>
+```
+
+## Screenshots
+
+| Posture                     | Layout                                                              |
+| --------------------------- | ------------------------------------------------------------------- |
+| Closed                      | One page                                                            |
+| Open flat                   | Two facing pages, meeting in the middle                             |
+| Half-open, held like a book | Two facing pages, on either side of the hinge                       |
+| Half-open, tabletop         | One page on the upright half, and controls on the half on the table |
+
+<PostureShots
+  publicFolder="examples/book-reader"
+  postures={[
+    { file: 'closed', label: 'Closed' },
+    { file: 'open', label: 'Open' },
+    { file: 'book', label: 'Book' },
+    { file: 'tabletop', label: 'Tabletop' },
+  ]}
+/>
