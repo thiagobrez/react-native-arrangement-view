@@ -6,7 +6,6 @@ import PagerView, {
 } from 'react-native-pager-view';
 import {
   ArrangementView,
-  useArrangementLayout,
   type ArrangementLayout,
 } from 'react-native-arrangement-view';
 import { pages } from './book';
@@ -18,9 +17,12 @@ import { Remote } from './Remote';
  * two-page spreads once the device opens, with the gutter on the hinge, and
  * page controls on the lower half in tabletop.
  *
- * Each pager page is an arrangement of two book pages. Where the arrangement
- * shows one pane, the pager turns one page at a time. Where it puts the
- * panes side by side, the pager turns whole spreads instead.
+ * An empty arrangement behind the pager finds where the two pages of a spread
+ * go. Where it shows one pane, the pager turns one page at a time. Where it
+ * puts the panes side by side, the pager turns whole spreads, each laid out to
+ * the panes' widths. The arrangement can't be inside the pager's pages: it
+ * splits at the hinge, which stays put on the display, so an arrangement that
+ * slides with a page would move its split all the way through the swipe.
  *
  * The pager is itself the secondary pane of an overlay, with the controls as
  * its primary. An overlay only separates its panes at a hinge, and with
@@ -35,6 +37,8 @@ export function BookReader() {
   // one page at a time, even where it's wide enough for two: a spread there
   // would be too short to read without scrolling.
   const [tabletop, setTabletop] = useState(false);
+  const [leftWidth, setLeftWidth] = useState<number>();
+  const [rightWidth, setRightWidth] = useState<number>();
   const twoPages = spreads && !tabletop;
   const onArrangementLayoutChange = useCallback(
     ({ secondaryVisible }: ArrangementLayout) => {
@@ -70,6 +74,30 @@ export function BookReader() {
           )}
         </ArrangementView.Primary>
         <ArrangementView.Secondary>
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <ArrangementView
+              style={styles.screen}
+              axes="horizontal"
+              onArrangementLayoutChange={onArrangementLayoutChange}
+            >
+              <ArrangementView.Primary>
+                <View
+                  style={styles.screen}
+                  onLayout={({ nativeEvent }) =>
+                    setLeftWidth(nativeEvent.layout.width)
+                  }
+                />
+              </ArrangementView.Primary>
+              <ArrangementView.Secondary>
+                <View
+                  style={styles.screen}
+                  onLayout={({ nativeEvent }) =>
+                    setRightWidth(nativeEvent.layout.width)
+                  }
+                />
+              </ArrangementView.Secondary>
+            </ArrangementView>
+          </View>
           <PagerView
             ref={pager}
             // A new pager for the other page count, opened where reading left off.
@@ -83,13 +111,14 @@ export function BookReader() {
           >
             {starts.map((start) => (
               <View key={start} collapsable={false} style={styles.screen}>
-                {tabletop ? (
-                  <Page index={start} />
-                ) : (
+                {twoPages ? (
                   <Spread
-                    page={start}
-                    onArrangementLayoutChange={onArrangementLayoutChange}
+                    left={start}
+                    leftWidth={leftWidth}
+                    rightWidth={rightWidth}
                   />
+                ) : (
+                  <Page index={start} />
                 )}
               </View>
             ))}
@@ -101,42 +130,29 @@ export function BookReader() {
 }
 
 interface SpreadProps {
-  page: number;
-  onArrangementLayoutChange: (layout: ArrangementLayout) => void;
+  /** The left page's index. */
+  left: number;
+  leftWidth?: number;
+  rightWidth?: number;
 }
 
-/**
- * A book page, and the page facing it once there's room. An odd page is the
- * right-hand page of its spread, so it stays on the trailing side and the
- * page before it opens beside it: unfolding shows the same spread the pager
- * moves to.
- */
-function Spread({ page, onArrangementLayoutChange }: SpreadProps) {
-  const left = page - (page % 2);
-  const isLeft = page === left;
+/** Two facing pages, with whatever the panes leave between them at the hinge. */
+function Spread({ left, leftWidth, rightWidth }: SpreadProps) {
   return (
-    <ArrangementView
-      style={styles.screen}
-      axes="horizontal"
-      primaryEdge={isLeft ? 'leading' : 'trailing'}
-      onArrangementLayoutChange={onArrangementLayoutChange}
-    >
-      <ArrangementView.Primary>
-        <SpreadPage index={page} />
-      </ArrangementView.Primary>
-      <ArrangementView.Secondary>
-        <SpreadPage index={isLeft ? left + 1 : left} />
-      </ArrangementView.Secondary>
-    </ArrangementView>
+    <View style={styles.spread}>
+      <View style={[styles.spreadPage, { width: leftWidth }]}>
+        <Page index={left} gutter />
+      </View>
+      <View style={[styles.spreadPage, { width: rightWidth }]}>
+        <Page index={left + 1} gutter />
+      </View>
+    </View>
   );
-}
-
-/** A page that marks the gutter while the spread shows both its pages. */
-function SpreadPage({ index }: { index: number }) {
-  const layout = useArrangementLayout();
-  return <Page index={index} gutter={layout?.secondaryVisible ?? false} />;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  spread: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
+  // Shrinks if a width is still the one from before the device unfolded.
+  spreadPage: { flexShrink: 1 },
 });
