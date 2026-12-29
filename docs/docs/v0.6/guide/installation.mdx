@@ -8,11 +8,19 @@ import { PackageManagerTabs } from '@rspress/core/theme';
 
 <PackageManagerTabs command="install react-native-arrangement-view" />
 
-Then install the iOS pods:
+Then link it on iOS with CocoaPods:
 
 ```sh
 cd ios && pod install
 ```
+
+Or link it with [Swift Package Manager](https://reactnative.dev/blog/2026/12/09/react-native-0.89), which new React Native 0.89 apps use by default. On 0.89, `npx react-native run-ios` links it before it builds. On 0.88, link it yourself:
+
+```sh
+cd ios && npx react-native spm
+```
+
+Your app's iOS deployment target must be 16.4 or later. The React Native template sets 15.1, so raise `IPHONEOS_DEPLOYMENT_TARGET` in the Xcode project first.
 
 :::warning
 Expo Go is not supported. Use a development build (`npx expo run:ios`, `npx expo run:android`).
@@ -21,7 +29,8 @@ Expo Go is not supported. Use a development build (`npx expo run:ios`, `npx expo
 ## Requirements
 
 - React 19 or later
-- React Native 0.83 or later
+- React Native 0.83 or later, or 0.88 or later to link with Swift Package Manager
+- An iOS deployment target of 16.4 or later
 - On iOS, the native arrangement needs iOS 27.1 and the iOS 27.1 SDK. Older versions use the [fallback](./how-panes-are-arranged#fallback).
 
 ## Usage
