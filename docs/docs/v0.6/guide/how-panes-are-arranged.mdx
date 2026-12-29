@@ -47,6 +47,10 @@ Stacked, a split's primary pane is always on top. An overlay's goes below the hi
 
 Screen readers go through the panes in reading order, whichever is primary: with the primary pane on the trailing side, or below, the secondary pane is read first.
 
+## Inside pagers and horizontal lists
+
+Keep an `ArrangementView` outside a pager or horizontal list, not inside its pages. The hinge stays put on the display, so an arrangement that slides with a page keeps moving its split while it crosses a half-open hinge, and its content reflows throughout the swipe.
+
 ## Where the platforms differ
 
 | Situation                                                      | iOS                                                  | Android                                                                                   |
