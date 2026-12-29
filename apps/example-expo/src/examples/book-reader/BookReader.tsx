@@ -140,10 +140,10 @@ interface SpreadProps {
 function Spread({ left, leftWidth, rightWidth }: SpreadProps) {
   return (
     <View style={styles.spread}>
-      <View style={[styles.spreadPage, { width: leftWidth }]}>
+      <View style={[styles.spreadPage, { width: leftWidth || '50%' }]}>
         <Page index={left} gutter />
       </View>
-      <View style={[styles.spreadPage, { width: rightWidth }]}>
+      <View style={[styles.spreadPage, { width: rightWidth || '50%' }]}>
         <Page index={left + 1} gutter />
       </View>
     </View>
@@ -153,6 +153,7 @@ function Spread({ left, leftWidth, rightWidth }: SpreadProps) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   spread: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
-  // Shrinks if a width is still the one from before the device unfolded.
+  // As the device unfolds, a width can still be the full display's, so it
+  // shrinks, or the hidden pane's 0, so it falls back to half.
   spreadPage: { flexShrink: 1 },
 });

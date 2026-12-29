@@ -73,5 +73,7 @@ export const examples: Example[] = [
     name: 'book-reader',
     title: 'Book reader',
     component: BookReader,
+    // Swiping back from anywhere would take over drags on the page scrubber.
+    options: { fullScreenGestureEnabled: false },
   },
 ];
