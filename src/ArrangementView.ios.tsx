@@ -1,9 +1,9 @@
-import { useCallback } from 'react';
 import { StyleSheet } from 'react-native';
 import NativeArrangementView from './ArrangementViewNativeComponent';
 import NativePane from './ArrangementPaneNativeComponent';
 import { HingeContext, useHingeStore } from './hinge';
-import { describeLayout, LayoutContext, useLayoutStore } from './layout';
+import { LayoutContext, useLayoutStore, usePanesChange } from './layout';
+import { resolvePrimaryEdge } from './primaryEdge';
 import {
   ArrangementPrimary,
   ArrangementSecondary,
@@ -11,38 +11,25 @@ import {
   warnOnce,
 } from './slots';
 import type { ArrangementViewProps } from './types';
-import type { NativeProps, NativeRect } from './ArrangementViewNativeComponent';
 
 export function ArrangementView({
   children,
   arrangement = 'split',
   axes = 'both',
   primaryEdge,
-  observeHinge = true,
   onArrangementLayoutChange,
   // Android only: SwiftUI has its own rules for hinges and window sizes.
   hingePolicy: _hingePolicy,
   hingeGap: _hingeGap,
   ...props
 }: ArrangementViewProps) {
-  const [store, onHingeChange] = useHingeStore(observeHinge);
-  // The native view assigns panes by index, so primary is always emitted first
-  // regardless of the order the slots were written in.
+  const [store, onHingeChange] = useHingeStore();
   const layoutStore = useLayoutStore(onArrangementLayoutChange);
-  const onPanesChange = useCallback<NonNullable<NativeProps['onPanesChange']>>(
-    ({
-      nativeEvent: { primary: first, secondary: second, secondaryVisible },
-    }) =>
-      layoutStore.update(
-        describeLayout({
-          primary: frame(first),
-          secondary: secondaryVisible ? frame(second) : null,
-        })
-      ),
-    [layoutStore]
-  );
+  const onPanesChange = usePanesChange(layoutStore);
   const { primary, secondary, problems } = resolveSlots(children);
   warnOnce(problems);
+  const edge = resolvePrimaryEdge(primaryEdge);
+  warnOnce(edge.problems);
   return (
     <HingeContext value={store}>
       <LayoutContext value={layoutStore}>
@@ -50,11 +37,12 @@ export function ArrangementView({
           {...props}
           arrangement={arrangement}
           axes={axes}
-          primaryEdge={primaryEdge}
-          observeHinge={observeHinge}
+          primaryEdge={edge.horizontal}
+          primaryVerticalEdge={edge.vertical}
           onHingeChange={onHingeChange}
           onPanesChange={onPanesChange}
         >
+          {/* The native view assigns panes by index: primary is always first. */}
           <NativePane
             collapsable={false}
             pointerEvents="box-none"
@@ -76,13 +64,7 @@ export function ArrangementView({
 }
 ArrangementView.Primary = ArrangementPrimary;
 ArrangementView.Secondary = ArrangementSecondary;
-
-const frame = ({ x, y, width, height }: NativeRect) => ({
-  left: x,
-  top: y,
-  width,
-  height,
-});
+ArrangementView satisfies typeof import('./ArrangementView').ArrangementView;
 
 const styles = StyleSheet.create({
   pane: {

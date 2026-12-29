@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from 'react';
+import { describeDevice, logoPose, postures, type Posture } from './device.ts';
+import styles from './FoldableLogo.module.css';
+import type { FoldableScene } from './scene.ts';
+
+type Props = {
+  src: string;
+  alt: string;
+};
+
+export function FoldableLogo({ src, alt }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<FoldableScene | null>(null);
+  const [model, setModel] = useState<'loading' | 'ready' | 'unavailable'>(
+    'loading'
+  );
+  const [angle, setAngle] = useState(logoPose.degrees);
+  const [device, setDevice] = useState(() => describeDevice(logoPose));
+  const [targetPosture, setTargetPosture] = useState<Posture | null>(null);
+
+  useEffect(() => {
+    let unmounted = false;
+    import('./scene.ts')
+      .then(({ createFoldableScene }) => {
+        if (unmounted || !canvas.current) return;
+        scene.current = createFoldableScene(canvas.current, (next, degrees) => {
+          setDevice(next);
+          setAngle(degrees);
+        });
+        setModel('ready');
+      })
+      .catch(() => setModel('unavailable'));
+    return () => {
+      unmounted = true;
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, []);
+
+  if (model === 'unavailable') {
+    return <img className={styles.image} src={src} alt={alt} />;
+  }
+
+  const ready = model === 'ready';
+  const current = targetPosture ?? device.posture;
+  const posture = postures.find(({ id }) => id === current);
+  return (
+    <div className={styles.logo}>
+      <div className={styles.stage}>
+        <img
+          className={styles.placeholder}
+          src={src}
+          alt={ready ? '' : alt}
+          data-hidden={ready}
+        />
+        <canvas
+          ref={canvas}
+          className={styles.canvas}
+          data-ready={ready}
+          aria-hidden={!ready}
+          role="img"
+          aria-label={`${alt}: a foldable device, ${posture?.label.toLowerCase()}, showing ${device.panes.toLowerCase()}. Drag to turn it.`}
+        />
+      </div>
+      <div className={styles.postures} role="group" aria-label="Posture">
+        {postures.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className={styles.posture}
+            aria-pressed={current === id}
+            disabled={!ready}
+            onClick={() => {
+              setTargetPosture(id);
+              scene.current?.animateTo(id);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <label className={styles.hinge}>
+        Hinge
+        <input
+          type="range"
+          min={0}
+          max={180}
+          value={angle}
+          disabled={!ready}
+          aria-valuetext={`${angle} degrees`}
+          onChange={(event) => {
+            setTargetPosture(null);
+            scene.current?.snapToDegrees(Number(event.target.value));
+          }}
+        />
+        <output className={styles.angle}>{angle}°</output>
+      </label>
+      <p className={styles.state}>
+        <code>{device.status}</code>
+        {device.panes}
+      </p>
+    </div>
+  );
+}

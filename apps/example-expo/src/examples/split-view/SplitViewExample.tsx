@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useHingeSelector } from 'react-native-arrangement-view';
+import {
+  Split,
+  type SplitHostCommands,
+} from 'react-native-screens/experimental';
+import { Detail } from './Detail';
+import { Sidebar } from './Sidebar';
+import { trails } from './trails';
+
+const NEARLY_FLAT = (135 * Math.PI) / 180;
+
+export function SplitViewExample() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  const split = useRef<SplitHostCommands>(null);
+  const [selectedId, setSelectedId] = useState(trails[0]!.id);
+  const [collapsed, setCollapsed] = useState(false);
+  const [detailVisible, setDetailVisible] = useState(false);
+  const [displayMode, setDisplayMode] = useState<string | null>(null);
+  const trail = trails.find((item) => item.id === selectedId)!;
+
+  // An unfolding device still reads half-open when its inner display lights,
+  // just short of flat, and hiding the sidebar then would flash.
+  const detailsSpanHinge = useHingeSelector(
+    (hinge) =>
+      hinge.status === 'partiallyOpen' && (hinge.angle ?? 0) < NEARLY_FLAT
+  );
+
+  // Split builds its UISplitViewController when it enters a window and only
+  // attaches columns mounted after that, so wait for the push to finish.
+  const [pushed, setPushed] = useState(false);
+  useEffect(
+    () => navigation.addListener('transitionEnd', () => setPushed(true)),
+    [navigation]
+  );
+
+  const splitHasBackButton = collapsed && detailVisible;
+  useEffect(() => {
+    navigation.setOptions({ headerBackVisible: !splitHasBackButton });
+  }, [navigation, splitHasBackButton]);
+
+  // After a fold collapses the split, react-native-screens keeps the
+  // secondary column at its expanded size.
+  const remountOnCollapseChange = collapsed ? 'collapsed' : 'expanded';
+
+  if (!pushed) return <View style={styles.placeholder} />;
+
+  return (
+    <Split.Host
+      key={remountOnCollapseChange}
+      ref={split}
+      colorScheme="dark"
+      preferredDisplayMode={
+        detailsSpanHinge ? 'secondaryOnly' : 'oneBesideSecondary'
+      }
+      preferredSplitBehavior="tile"
+      topColumnForCollapsing="primary"
+      onCollapse={() => {
+        setCollapsed(true);
+        setDetailVisible(false);
+      }}
+      onExpand={() => setCollapsed(false)}
+      onDisplayModeWillChange={({ nativeEvent }) =>
+        setDisplayMode(nativeEvent.nextDisplayMode)
+      }
+    >
+      <Split.Column>
+        <SafeAreaProvider>
+          <Sidebar
+            selectedId={selectedId}
+            collapsed={collapsed}
+            displayMode={displayMode}
+            onSelect={(id) => {
+              setSelectedId(id);
+              split.current?.show('secondary');
+            }}
+          />
+        </SafeAreaProvider>
+      </Split.Column>
+      <Split.Column
+        onWillAppear={() => setDetailVisible(true)}
+        onWillDisappear={() => setDetailVisible(false)}
+      >
+        <SafeAreaProvider>
+          <Detail trail={trail} />
+        </SafeAreaProvider>
+      </Split.Column>
+    </Split.Host>
+  );
+}
+
+const styles = StyleSheet.create({
+  placeholder: { flex: 1, backgroundColor: '#10121a' },
+});

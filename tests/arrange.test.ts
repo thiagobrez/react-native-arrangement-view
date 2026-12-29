@@ -1,18 +1,18 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { arrange, type Fold, type Geometry } from '../src/arrange.ts';
+import { arrange, type Fold, type Geometry } from './harness/arrange.ts';
+import type { ArrangementViewProps } from '../src/types.ts';
 
-// Windows named for the Pixel 10 Pro Fold, in dp. The arrangement fills each.
 const window = (width: number, height: number): Geometry => ({
   width,
   height,
   window: { width, height },
 });
-const coverPortrait = window(440, 960); // compact width, expanded height
-const coverLandscape = window(960, 440); // expanded width, compact height
-const inner = window(850, 880); // expanded width, medium height
-const phone = window(400, 700); // compact width, medium height
-const mediumTablet = window(700, 700); // medium width, medium height
+const coverPortrait = window(440, 960);
+const coverLandscape = window(960, 440);
+const inner = window(850, 880);
+const phone = window(400, 700);
+const mediumTablet = window(700, 700);
 const full = ({ width, height }: Geometry) => ({
   left: 0,
   top: 0,
@@ -20,12 +20,11 @@ const full = ({ width, height }: Geometry) => ({
   height,
 });
 
-// A seamless fold down the middle of `inner`, the way WindowManager reports it.
 const bookFold: Fold = {
-  x: 425,
+  x: inner.width / 2,
   y: 0,
   width: 0,
-  height: 880,
+  height: inner.height,
   orientation: 'vertical',
   separating: true,
   halfOpened: true,
@@ -52,12 +51,15 @@ test('an expanded-width window puts the panes side by side', () => {
     primary: { left: 0, top: 0, width: 425, height: 880 },
     secondary: { left: 425, top: 0, width: 425, height: 880 },
   });
-  // From 480 dp tall, the end of compact height.
   const shortest = window(960, 480);
-  assert.deepEqual(arrange(shortest, split), {
-    primary: { left: 0, top: 0, width: 480, height: 480 },
-    secondary: { left: 480, top: 0, width: 480, height: 480 },
-  });
+  assert.deepEqual(
+    arrange(shortest, split),
+    {
+      primary: { left: 0, top: 0, width: 480, height: 480 },
+      secondary: { left: 480, top: 0, width: 480, height: 480 },
+    },
+    'two columns start at 480 dp tall'
+  );
 });
 
 test('a compact-height window, such as a phone in landscape, shows one pane', () => {
@@ -103,7 +105,6 @@ test('a half-open hinge splits the panes whatever the window size', () => {
 });
 
 test('the window decides, not the arrangement inside it', () => {
-  // A wide arrangement in a tall single-column window still stacks.
   const banner = { width: 400, height: 200, window: coverPortrait.window };
   assert.deepEqual(arrange(banner, split), {
     primary: { left: 0, top: 0, width: 400, height: 100 },
@@ -140,12 +141,15 @@ test('a half-open hinge separates the panes by hingeGap, centred on the crease',
     primary: { left: 0, top: 0, width: 405, height: 880 },
     secondary: { left: 445, top: 0, width: 405, height: 880 },
   });
-  // The gap is never narrower than a physical hinge.
   const thick = { ...book, fold: { ...bookFold, x: 415, width: 20 } };
-  assert.deepEqual(arrange(thick, { ...split, hingeGap: 0 }), {
-    primary: { left: 0, top: 0, width: 415, height: 880 },
-    secondary: { left: 435, top: 0, width: 415, height: 880 },
-  });
+  assert.deepEqual(
+    arrange(thick, { ...split, hingeGap: 0 }),
+    {
+      primary: { left: 0, top: 0, width: 415, height: 880 },
+      secondary: { left: 435, top: 0, width: 415, height: 880 },
+    },
+    'the gap is never narrower than a physical hinge'
+  );
 });
 
 test('the hinge picks the split axis: tabletop stacks even in a wide window', () => {
@@ -162,32 +166,33 @@ test('flat, the panes touch; hingePolicy decides which hinges to avoid', () => {
     arrange(flat, { ...split, hingePolicy: 'alwaysAvoid' }),
     arrange(book, split)
   );
-  // An off-centre half-open hinge, ignored: the panes halve the window and touch.
   const offCentre = { ...book, fold: { ...bookFold, x: 300 } };
   assert.deepEqual(
     arrange(offCentre, { ...split, hingePolicy: 'neverAvoid' }),
-    arrange(inner, split)
+    arrange(inner, split),
+    'the panes halve the window and touch across an ignored off-centre hinge'
   );
 });
 
 test('one pane beside a hinge stays on its leading side', () => {
-  // The hinge's axis is excluded...
-  assert.deepEqual(arrange(book, { ...split, axes: 'vertical' }), {
-    primary: { left: 0, top: 0, width: 413, height: 880 },
-    secondary: null,
-  });
-  assert.deepEqual(arrange(tabletop, { ...split, axes: 'horizontal' }), {
-    primary: { left: 0, top: 0, width: 880, height: 413 },
-    secondary: null,
-  });
-  // ...or a flat hinge is avoided in a window too narrow for two panes.
+  assert.deepEqual(
+    arrange(book, { ...split, axes: 'vertical' }),
+    { primary: { left: 0, top: 0, width: 413, height: 880 }, secondary: null },
+    "axes excludes the book hinge's axis"
+  );
+  assert.deepEqual(
+    arrange(tabletop, { ...split, axes: 'horizontal' }),
+    { primary: { left: 0, top: 0, width: 880, height: 413 }, secondary: null },
+    "axes excludes the tabletop hinge's axis"
+  );
   const narrowFlat = {
     ...mediumTablet,
     fold: { ...flatFold, x: 350, height: 700 },
   };
   assert.deepEqual(
     arrange(narrowFlat, { ...split, hingePolicy: 'alwaysAvoid' }),
-    { primary: { left: 0, top: 0, width: 338, height: 700 }, secondary: null }
+    { primary: { left: 0, top: 0, width: 338, height: 700 }, secondary: null },
+    'a flat hinge is avoided in a window too narrow for two panes'
   );
 });
 
@@ -200,7 +205,9 @@ test('overlay separated by a hinge puts the primary pane after it', () => {
     primary: { left: 0, top: 437, width: 880, height: 413 },
     secondary: { left: 0, top: 0, width: 880, height: 413 },
   });
-  // When the hinge cannot separate them, the panes overlay across it.
+});
+
+test('overlay stacks both panes at full size across a hinge that axes excludes', () => {
   assert.deepEqual(arrange(book, { ...overlay, axes: 'vertical' }), {
     primary: full(book),
     secondary: full(book),
@@ -212,6 +219,29 @@ test('a fold that does not cross the arrangement separates nothing', () => {
     const fold = { ...bookFold, x };
     assert.deepEqual(arrange({ ...inner, fold }, split), arrange(inner, split));
   }
+});
+
+test('a fold too close to the edge for hingeGap separates nothing, as on iOS', () => {
+  const hingeGap = 24;
+  const column = { width: 431.5, height: 880, window: inner.window };
+  const options = [
+    { ...split, hingeGap },
+    { ...split, hingeGap, axes: 'vertical' },
+    { ...overlay, hingeGap },
+  ] as const;
+  for (const x of [6.5, hingeGap / 2, column.width - hingeGap / 2]) {
+    const geometry = { ...column, fold: { ...bookFold, x } };
+    for (const o of options)
+      assert.deepEqual(arrange(geometry, o), arrange(column, o));
+  }
+  const pastHalfGap = {
+    ...column,
+    fold: { ...bookFold, x: hingeGap / 2 + 0.5 },
+  };
+  assert.deepEqual(arrange(pastHalfGap, options[0]), {
+    primary: { left: 0, top: 0, width: 0.5, height: 880 },
+    secondary: { left: 24.5, top: 0, width: 407, height: 880 },
+  });
 });
 
 test('right-to-left mirrors which side is leading', () => {
@@ -230,8 +260,11 @@ test('right-to-left mirrors which side is leading', () => {
     width: 413,
     height: 880,
   });
-  // Stacked panes are unaffected.
-  assert.deepEqual(arrange(coverPortrait, rtl), arrange(coverPortrait, split));
+  assert.deepEqual(
+    arrange(coverPortrait, rtl),
+    arrange(coverPortrait, split),
+    'stacked panes are unaffected'
+  );
 });
 
 test('primaryEdge puts the primary pane on the leading or trailing side', () => {
@@ -247,7 +280,6 @@ test('primaryEdge puts the primary pane on the leading or trailing side', () => 
       arrange(inner, { ...split, rtl, primaryEdge: 'leading' }),
       arrange(inner, { ...split, rtl })
     );
-    // Around a half-open hinge, for either arrangement.
     const [beforeHinge, afterHinge] = [
       { left: 0, top: 0, width: 413, height: 880 },
       { left: 437, top: 0, width: 413, height: 880 },
@@ -263,16 +295,65 @@ test('primaryEdge puts the primary pane on the leading or trailing side', () => 
       );
     }
   }
-  // One pane beside a hinge goes to that side too.
   assert.deepEqual(
     arrange(book, { ...split, axes: 'vertical', primaryEdge: 'trailing' }),
-    { primary: { left: 437, top: 0, width: 413, height: 880 }, secondary: null }
+    {
+      primary: { left: 437, top: 0, width: 413, height: 880 },
+      secondary: null,
+    },
+    'one pane beside a hinge goes to that side too'
   );
-  // Stacked panes are unaffected.
   for (const geometry of [coverPortrait, tabletop]) {
     assert.deepEqual(
       arrange(geometry, { ...split, primaryEdge: 'trailing' }),
-      arrange(geometry, split)
+      arrange(geometry, split),
+      'stacked panes are unaffected'
     );
   }
+});
+
+test("primaryEdge's top or bottom puts an overlay's primary pane above or below the hinge", () => {
+  const above = { left: 0, top: 0, width: 880, height: 413 };
+  const below = { left: 0, top: 437, width: 880, height: 413 };
+  assert.deepEqual(arrange(tabletop, { ...overlay, primaryEdge: 'top' }), {
+    primary: above,
+    secondary: below,
+  });
+  assert.deepEqual(arrange(tabletop, { ...overlay, primaryEdge: 'bottom' }), {
+    primary: below,
+    secondary: above,
+  });
+  assert.deepEqual(
+    arrange(tabletop, { ...split, primaryEdge: 'bottom' }),
+    arrange(tabletop, split),
+    "a split's primary pane stays on top, as on iOS"
+  );
+  for (const geometry of [book, inner, coverPortrait]) {
+    for (const options of [split, overlay]) {
+      assert.deepEqual(
+        arrange(geometry, { ...options, primaryEdge: 'top' }),
+        arrange(geometry, options),
+        "primaryEdge 'top' moves only an overlay's stacked panes"
+      );
+    }
+  }
+});
+
+test('primaryEdge takes a horizontal and a vertical side', () => {
+  const edges = ['leading', 'top'] as const;
+  assert.deepEqual(
+    arrange(book, { ...overlay, primaryEdge: edges }),
+    arrange(book, { ...overlay, primaryEdge: 'leading' })
+  );
+  assert.deepEqual(
+    arrange(tabletop, { ...overlay, primaryEdge: edges }),
+    arrange(tabletop, { ...overlay, primaryEdge: 'top' })
+  );
+  // @ts-expect-error The horizontal side comes first.
+  const verticalFirst: ArrangementViewProps['primaryEdge'] = ['top', 'leading'];
+  assert.deepEqual(
+    arrange(tabletop, { ...overlay, primaryEdge: verticalFirst }),
+    arrange(tabletop, overlay),
+    'a pair with the vertical side first is ignored'
+  );
 });

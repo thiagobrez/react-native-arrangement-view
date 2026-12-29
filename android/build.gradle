@@ -46,10 +46,6 @@ android {
     }
   }
 
-  lint {
-    disable "GradleCompatible"
-  }
-
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_1_8
     targetCompatibility JavaVersion.VERSION_1_8
@@ -58,7 +54,7 @@ android {
 
 dependencies {
   implementation "com.facebook.react:react-android"
-  // Jetpack WindowManager reports the fold; window-java adapts its Flow to a callback.
   implementation "androidx.window:window:1.5.1"
   implementation "androidx.window:window-java:1.5.1"
+  testImplementation "junit:junit:4.13.2"
 }

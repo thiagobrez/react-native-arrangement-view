@@ -12,12 +12,12 @@ import {
   GOAL,
   halfHours,
   longDate,
+  mondayToSaturday,
   sameDay,
   shortWeekday,
   STREAK,
-  week,
 } from './data';
-import { HourlyChart } from './HourlyChart';
+import { HalfHourChart } from './HalfHourChart';
 
 type IconName = ComponentProps<typeof MaterialDesignIcons>['name'];
 
@@ -26,15 +26,11 @@ export interface DashboardProps {
   onSelect: (date: Date) => void;
 }
 
-/**
- * The day's activity. Beside the calendar pane it swaps the week strip, which
- * the calendar already covers, for an hourly chart.
- */
 export function Dashboard({ selected, onSelect }: DashboardProps) {
   const layout = useArrangementLayout();
   const selectedDay = day(selected);
   const steps = selectedDay.steps ?? 0;
-  const besideCalendar = layout?.secondaryVisible === true;
+  const besideCalendar = layout?.secondaryVisible ?? null;
   return (
     <View
       testID="step-dashboard"
@@ -130,12 +126,8 @@ export function Dashboard({ selected, onSelect }: DashboardProps) {
             : `${formatSteps(GOAL - steps)} steps to your ${formatSteps(GOAL)} goal`}
         </Text>
 
-        {/* Unknown until the panes are laid out: show neither, rather than flash one. */}
-        {layout && besideCalendar && (
-          <HourlyChart values={halfHours(selectedDay)} />
-        )}
+        {besideCalendar && <HalfHourChart values={halfHours(selectedDay)} />}
 
-        {/* Pushes what follows to the bottom of the screen. */}
         <View style={styles.spacer} />
 
         <Text style={styles.credit}>
@@ -143,7 +135,7 @@ export function Dashboard({ selected, onSelect }: DashboardProps) {
           <Text style={styles.creditLink}>GetSteps.app</Text>, to showcase
           features of the library
         </Text>
-        {layout && !besideCalendar && (
+        {besideCalendar === false && (
           <WeekStrip selected={selected} onSelect={onSelect} />
         )}
       </ScrollView>
@@ -213,7 +205,7 @@ function WeekStrip({
 }) {
   return (
     <View testID="week-strip" style={styles.week}>
-      {week(selected).map((entry) => {
+      {mondayToSaturday(selected).map((entry) => {
         const isSelected = sameDay(entry.date, selected);
         return (
           <Pressable
@@ -252,7 +244,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   scroll: { flex: 1 },
-  // Grows to the screen's height, so the spacer can push the strip down.
   content: {
     flexGrow: 1,
     paddingStart: 18,

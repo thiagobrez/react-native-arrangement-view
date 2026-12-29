@@ -21,16 +21,32 @@ yarn lint
 yarn build
 ```
 
+## End-to-end tests
+
+The example app has end-to-end tests in `apps/example-expo/e2e/`, written with [e2e](https://e2e.com/docs). They run on the iPhone Duo simulator and the booted Android emulator (use the `Pixel_10_Pro_Fold` AVD), and open whatever build is installed there, so install a Release build first and again after changing the app:
+
+```sh
+yarn example expo prebuild --platform ios
+yarn example ios:release      # builds and installs, with the JavaScript bundled
+yarn example test:e2e:ios
+
+yarn example expo prebuild --platform android
+yarn example android:release
+yarn example test:e2e:android
+```
+
+Results are written to `apps/example-expo/.e2e/`. The CI workflow runs the Android tests. The iOS tests run locally only, because GitHub's Mac runners can't run the iPhone Duo simulator yet ([#23](https://github.com/thiagobrez/react-native-arrangement-view/issues/23)).
+
 ## Docs
 
-The documentation site in `apps/docs/` is built with [Rspress](https://rspress.rs) and deployed to GitHub Pages from `main`. The logo and comparison screenshots it shows are served from the repository's `docs/` directory, which the README also uses. The README keeps only installation and a quick start; document everything else on the site.
+The documentation site in `docs/` is built with [Rspress](https://rspress.rs) and deployed to GitHub Pages from `main`. The logo and screenshots it shows are served from `docs/public/`, which the README also uses. The README keeps only installation and a quick start; document everything else on the site.
 
 ```sh
 yarn docs dev       # http://localhost:3000/react-native-arrangement-view/
 yarn docs build
 ```
 
-The docs are versioned per minor release; patch releases share their minor's docs. Each version has a folder in `apps/docs/docs/`, such as `v0.2/`, with its own `_nav.json` and `_meta.json` for the navbar and sidebar. The version of the released package, read from `package.json`, is the default and is served at the site root; the others are served under their version, such as `/v0.1/`. Document a change in the folder of the version that ships it.
+The docs are versioned per minor release; patch releases share their minor's docs. Each version has a folder in `docs/docs/`, such as `v0.2/`, with its own `_nav.json` and `_meta.json` for the navbar and sidebar. The version of the released package, read from `package.json`, is the default and is served at the site root; the others are served under their version, such as `/v0.1/`. Document a change in the folder of the version that ships it.
 
 To document a minor version before it ships, copy the latest folder to the new version's name; its pages say they aren't released yet. When the release pull request merges and bumps `package.json`, the docs deploy makes the version the default. Pages that keep the same path in every version let the version menu switch between them directly.
 
@@ -38,11 +54,20 @@ To document a minor version before it ships, copy the latest folder to the new v
 
 ## iOS
 
-Select Xcode 27.1+ before CocoaPods installation to enable arrangement APIs. Older SDKs compile only the fallback. The CI macOS job checks the fallback build with its installed SDK; native posture validation requires an iOS 27.1 Duo simulator.
+Build with Xcode 27.1+ to enable arrangement APIs. Older SDKs compile only the fallback. The CI macOS job checks the fallback build with its installed SDK; native posture validation requires an iOS 27.1 Duo simulator.
 
 ## Android
 
-SwiftUI arranges the panes on iOS. Android has no equivalent container, so the native view only reports its size, its window's size, the fold, and the hinge; `src/arrange.ts` is the layout policy, following Material's adaptive layout rules, and `tests/arrange.test.ts` is its contract. Change pane placement there, not in Kotlin.
+SwiftUI arranges the panes on iOS. Android has no equivalent container. There, `ArrangementView.kt` measures the view's content box, its window and the fold, and the view's shadow node in `android/src/main/jni/` places the panes with the layout policy in `cpp/arrange.h`, which follows Material's adaptive layout rules. `tests/arrange.test.ts` is the policy's contract. Change pane placement in `cpp/arrange.h`, not in Kotlin or in the shadow node.
+
+`yarn test` and `yarn verify:arrange` build `cpp/arrange.h` into a small program with your C++ compiler, so they need one that supports C++20: `c++` by default, or the one `CXX` names. On macOS, Xcode's command line tools include one.
+
+The Kotlin that decides a fold's state under a fold threshold has JVM unit tests in `android/src/test/`. Run them from the example's generated Android project:
+
+```sh
+cd apps/example-expo/android
+./gradlew :react-native-arrangement-view:testDebugUnitTest
+```
 
 The Android script runs on an AVD named `Pixel_10_Pro_Fold`; create it with Android Studio's Pixel 10 Pro Fold profile, or `avdmanager create avd -n Pixel_10_Pro_Fold -d pixel_10_pro_fold -k <system image>`. Drive the posture through the emulator console:
 

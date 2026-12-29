@@ -1,23 +1,33 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { PaneFrames } from './arrange';
+import type { NativeProps, NativeRect } from './ArrangementViewNativeComponent';
 import type { ArrangementLayout, ArrangementLayoutHandler } from './types';
 
-/**
- * What the panes' frames show. Panes that overlap, as in overlay, have no
- * axis. A hidden secondary pane has no frame.
- */
+export interface Frame {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface PaneFrames {
+  primary: Frame;
+  secondary: Frame | null;
+}
+
 export function describeLayout({
   primary,
   secondary,
 }: PaneFrames): ArrangementLayout {
-  if (!secondary) return { secondaryVisible: false, axis: null };
+  if (!secondary)
+    return { secondaryVisible: false, axis: null, isOverlapping: false };
   const overlap = (
     start: number,
     size: number,
@@ -36,11 +46,15 @@ export function describeLayout({
     secondary.top,
     secondary.height
   );
-  if (columns && rows) return { secondaryVisible: true, axis: null };
-  return { secondaryVisible: true, axis: columns ? 'vertical' : 'horizontal' };
+  if (columns && rows)
+    return { secondaryVisible: true, axis: null, isOverlapping: true };
+  return {
+    secondaryVisible: true,
+    axis: columns ? 'vertical' : 'horizontal',
+    isOverlapping: false,
+  };
 }
 
-/** One arrangement's layout: null until its panes are first laid out. */
 export function createLayoutStore() {
   let current: ArrangementLayout | null = null;
   const listeners = new Set<() => void>();
@@ -55,7 +69,8 @@ export function createLayoutStore() {
     update(next: ArrangementLayout | null) {
       if (
         next?.secondaryVisible === current?.secondaryVisible &&
-        next?.axis === current?.axis
+        next?.axis === current?.axis &&
+        next?.isOverlapping === current?.isOverlapping
       )
         return;
       current = next;
@@ -67,21 +82,40 @@ export const LayoutContext = createContext<ReturnType<
   typeof createLayoutStore
 > | null>(null);
 
-/**
- * One arrangement's store. It reports changes to `onChange` without
- * re-rendering the arrangement itself.
- */
+export function usePanesChange(
+  store: ReturnType<typeof createLayoutStore>
+): NonNullable<NativeProps['onPanesChange']> {
+  return useCallback<NonNullable<NativeProps['onPanesChange']>>(
+    ({ nativeEvent: { primary, secondary, secondaryVisible } }) =>
+      store.update(
+        describeLayout({
+          primary: frame(primary),
+          secondary: secondaryVisible ? frame(secondary) : null,
+        })
+      ),
+    [store]
+  );
+}
+
+const frame = ({ x, y, width, height }: NativeRect): Frame => ({
+  left: x,
+  top: y,
+  width,
+  height,
+});
+
 export function useLayoutStore(onChange?: ArrangementLayoutHandler) {
   const [store] = useState(createLayoutStore);
   const callback = useLatest(onChange);
-  useEffect(
-    () =>
-      store.subscribe(() => {
-        const layout = store.getSnapshot();
-        if (layout) callback.current?.(layout);
-      }),
-    [store, callback]
-  );
+  useEffect(() => {
+    const report = () => {
+      const layout = store.getSnapshot();
+      if (layout) callback.current?.(layout);
+    };
+    const unsubscribe = store.subscribe(report);
+    report();
+    return unsubscribe;
+  }, [store, callback]);
   return store;
 }
 

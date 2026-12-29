@@ -31,8 +31,8 @@ export function normalizeHinge(event: {
   };
 }
 
-export function createHingeStore() {
-  let current = unavailableHinge;
+export function createHingeStore(initial: HingeState | null = null) {
+  let current = initial;
   const listeners = new Set<() => void>();
   return {
     getSnapshot: () => current,
@@ -44,9 +44,9 @@ export function createHingeStore() {
     },
     update(next: HingeState) {
       if (
-        next.available === current.available &&
-        next.angle === current.angle &&
-        next.status === current.status
+        next.available === current?.available &&
+        next.angle === current?.angle &&
+        next.status === current?.status
       )
         return;
       current = next;
@@ -54,31 +54,39 @@ export function createHingeStore() {
     },
   };
 }
+export const unavailableHingeStore = createHingeStore(unavailableHinge);
 export const HingeContext = createContext<ReturnType<
   typeof createHingeStore
 > | null>(null);
 
-/** One arrangement's store, and the native event handler that feeds it. */
-export function useHingeStore(observeHinge: boolean) {
+export function useHingeStore() {
   const [store] = useState(createHingeStore);
   const onHingeChange = useCallback(
     (event: { nativeEvent: Parameters<typeof normalizeHinge>[0] }) =>
       store.update(normalizeHinge(event.nativeEvent)),
     [store]
   );
-  useEffect(() => {
-    if (!observeHinge) store.update(unavailableHinge);
-  }, [observeHinge, store]);
   return [store, onHingeChange] as const;
 }
 
-/** Observe the nearest ArrangementView. Call inside either pane's component. */
-export function useHingeChange(onChange?: HingeChangeHandler): HingeState {
+function useNearestHingeStore(hook: string) {
   const store = useContext(HingeContext);
   if (!store)
     throw new Error(
-      'useHingeChange must be used inside an ArrangementView pane.'
+      `${hook} must be used inside a HingeObserver or an ArrangementView pane.`
     );
+  return store;
+}
+
+/**
+ * Observe the nearest HingeObserver, or the ArrangementView whose pane this is,
+ * whichever is closer. Null until the platform first reports the hinge, or
+ * that there is none. `onChange` runs for each report.
+ */
+export function useHingeChange(
+  onChange?: HingeChangeHandler
+): HingeState | null {
+  const store = useNearestHingeStore('useHingeChange');
   const callback = useRef(onChange);
   useEffect(() => {
     callback.current = onChange;
@@ -89,7 +97,25 @@ export function useHingeChange(onChange?: HingeChangeHandler): HingeState {
     store.getSnapshot
   );
   useEffect(() => {
-    callback.current?.(hinge);
+    if (hinge) callback.current?.(hinge);
   }, [hinge]);
   return hinge;
+}
+
+/**
+ * Observe one value derived from the hinge, such as whether it is half-open.
+ * The component renders again only when that value changes, however often the
+ * angle does. The selector returns a primitive: an object built on each call
+ * would never compare equal to the last one. Null until the first report,
+ * which is also the first time the selector runs.
+ */
+export function useHingeSelector<
+  T extends string | number | boolean | null | undefined,
+>(selector: (hinge: HingeState) => T): T | null {
+  const store = useNearestHingeStore('useHingeSelector');
+  const select = () => {
+    const hinge = store.getSnapshot();
+    return hinge === null ? null : selector(hinge);
+  };
+  return useSyncExternalStore(store.subscribe, select, select);
 }

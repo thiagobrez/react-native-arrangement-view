@@ -1,7 +1,7 @@
 {
   "name": "react-native-arrangement-view",
-  "version": "0.3.0",
-  "description": "Foldable-aware adaptive arrangements and hinge observation for React Native",
+  "version": "0.5.0",
+  "description": "Foldable layouts and hinge state for React Native",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
   "exports": {
@@ -19,8 +19,10 @@
     "ios",
     "cpp",
     "*.podspec",
+    "react-native.config.js",
     "!ios/build",
     "!android/build",
+    "!android/src/test",
     "!android/gradle",
     "!android/gradlew",
     "!android/gradlew.bat",
@@ -39,18 +41,33 @@
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "build": "bob build",
     "test": "node --test tests/*.test.ts",
+    "verify:arrange": "node --no-warnings tests/properties/arrange.check.ts",
+    "verify:arrange:mutants": "node --no-warnings tests/properties/arrange.mutants.ts",
     "version-packages": "changeset version && yarn install --no-immutable",
     "publish-packages": "yarn lint && yarn typecheck && yarn test && yarn build && changeset publish"
   },
   "keywords": [
     "react-native",
+    "expo",
     "ios",
     "android",
-    "swiftui",
-    "jetpack-windowmanager",
-    "arrangement",
     "foldable",
-    "hinge"
+    "foldables",
+    "foldable-devices",
+    "fold",
+    "hinge",
+    "hinge-angle",
+    "posture",
+    "tabletop",
+    "dual-screen",
+    "iphone-duo",
+    "pixel-fold",
+    "adaptive-layout",
+    "two-pane",
+    "split-view",
+    "arrangement",
+    "swiftui",
+    "jetpack-windowmanager"
   ],
   "repository": {
     "type": "git",
@@ -61,7 +78,7 @@
   "bugs": {
     "url": "https://github.com/thiagobrez/react-native-arrangement-view/issues"
   },
-  "homepage": "https://github.com/thiagobrez/react-native-arrangement-view#readme",
+  "homepage": "https://thiagobrez.github.io/react-native-arrangement-view/",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
@@ -72,10 +89,10 @@
     "@eslint/compat": "^2.1.0",
     "@eslint/eslintrc": "^3.3.6",
     "@eslint/js": "^9.39.5",
-    "@react-native/babel-preset": "0.86.2",
-    "@react-native/eslint-config": "0.86.2",
+    "@react-native/babel-preset": "0.88.2",
+    "@react-native/eslint-config": "0.88.2",
     "@types/node": "^24",
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.0",
     "@types/react-test-renderer": "^19.0.0",
     "del-cli": "^7.0.0",
     "eslint": "^9.39.5",
@@ -83,11 +100,10 @@
     "eslint-plugin-ft-flow": "^3.0.11",
     "eslint-plugin-prettier": "^5.5.6",
     "prettier": "^3.9.6",
-    "react": "19.2.3",
-    "react-native": "0.86.3",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
     "react-native-builder-bob": "^0.43.1",
-    "react-test-renderer": "19.2.3",
-    "turbo": "^2.10.8",
+    "react-test-renderer": "19.3.0",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
@@ -96,7 +112,8 @@
   },
   "workspaces": [
     ".",
-    "apps/*"
+    "apps/*",
+    "docs"
   ],
   "packageManager": "yarn@4.11.0",
   "react-native-builder-bob": {
@@ -128,6 +145,12 @@
         },
         "RNArrangementPane": {
           "className": "RNArrangementPane"
+        },
+        "RNHingeObserver": {
+          "className": "RNHingeObserver"
+        },
+        "RNSystemLayoutObserver": {
+          "className": "RNSystemLayoutObserver"
         }
       }
     },

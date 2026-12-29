@@ -7,31 +7,52 @@ private final class ArrangementModel: ObservableObject {
   @Published var arrangement = "split"
   @Published var axes = "both"
   @Published var primaryEdge = "auto"
-  @Published var observeHinge = true
+  @Published var primaryVerticalEdge = "auto"
   var hingeChanged: ((Bool, Double, String) -> Void)?
   var paneLayout: ((UIView, CGRect) -> Void)?
   var panesChanged: ((CGRect, CGRect?) -> Void)?
   weak var host: UIView?
   private var reported: (primary: CGRect, secondary: CGRect?)?
   private var reportScheduled = false
+  private var sentHinge: (Bool, Double, String)?
 
-  /// Reports where the panes are once the current layout pass is over, and
-  /// only if that changed. A hidden pane is not in the window.
+  func sendHingeIfChanged(_ available: Bool, _ angle: Double, _ status: String) {
+    if available, let window = host?.window { HingeWindows.register(window) }
+    if let sentHinge, sentHinge == (available, angle, status) { return }
+    sentHinge = (available, angle, status)
+    hingeChanged?(available, angle, status)
+  }
+
+  func reportNoHingeIfSilent() {
+    guard sentHinge == nil else { return }
+#if canImport(SwiftUICore, _version: 8.0.85)
+    if #available(iOS 27.1, *) {
+      // SwiftUI reports the hinge only where there is one.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+        guard let self, host?.window != nil, sentHinge == nil else { return }
+        sendHingeIfChanged(false, 0, "unknown")
+      }
+      return
+    }
+#endif
+    sendHingeIfChanged(false, 0, "unknown")
+  }
+
   func schedulePanesReport() {
     guard !reportScheduled else { return }
     reportScheduled = true
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       reportScheduled = false
-      guard let host, let primary = frame(of: primary, in: host) else { return }
-      let secondary = frame(of: secondary, in: host)
+      guard let host, let primary = visibleFrame(of: primary, in: host) else { return }
+      let secondary = visibleFrame(of: secondary, in: host)
       if let reported, reported.primary == primary, reported.secondary == secondary { return }
       reported = (primary, secondary)
       panesChanged?(primary, secondary)
     }
   }
 
-  private func frame(of pane: UIView?, in host: UIView) -> CGRect? {
+  private func visibleFrame(of pane: UIView?, in host: UIView) -> CGRect? {
     guard let container = pane?.superview as? PaneContainer,
           container.window != nil, !container.isHidden,
           container.isDescendant(of: host) else { return nil }
@@ -48,8 +69,6 @@ private final class ArrangementModel: ObservableObject {
   }
 }
 
-// UIKit is only the React Native / SwiftUI hosting boundary. All arrangement
-// decisions and hinge observation below use SwiftUI, including the fallback.
 private final class PaneContainer: UIView {
   weak var model: ArrangementModel?
   let pane: UIView
@@ -76,6 +95,9 @@ private final class PaneContainer: UIView {
     super.didMoveToWindow()
     model?.schedulePanesReport()
   }
+  func removePaneIfStillOwned() {
+    if pane.superview === self { pane.removeFromSuperview() }
+  }
 }
 
 private struct ReactPane: UIViewRepresentable {
@@ -87,50 +109,39 @@ private struct ReactPane: UIViewRepresentable {
     CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
   }
   static func dismantleUIView(_ view: PaneContainer, coordinator: ()) {
-    // A style change may already have moved the same React view to its new slot.
-    if view.pane.superview === view { view.pane.removeFromSuperview() }
+    view.removePaneIfStillOwned()
     view.model?.schedulePanesReport()
   }
 }
 
 private struct ArrangementContent: View {
   @ObservedObject var model: ArrangementModel
-  @Environment(\.layoutDirection) private var layoutDirection
+  @Environment(\.layoutDirection) private var inheritedLayoutDirection
 
-  // The panes keep the inherited direction if the arrangement overrides it.
-  @ViewBuilder private var primary: some View {
-    if let pane = model.primary {
-      ReactPane(pane: pane, model: model).environment(\.layoutDirection, layoutDirection)
-    }
-  }
-  @ViewBuilder private var secondary: some View {
-    if let pane = model.secondary {
-      ReactPane(pane: pane, model: model).environment(\.layoutDirection, layoutDirection)
+  private var primary: some View { reactPane(model.primary) }
+  private var secondary: some View { reactPane(model.secondary) }
+  @ViewBuilder private func reactPane(_ pane: UIView?) -> some View {
+    if let pane {
+      ReactPane(pane: pane, model: model).environment(\.layoutDirection, inheritedLayoutDirection)
     }
   }
 
-  // SwiftUI puts a split's primary pane on the leading side, and an overlay's
-  // after the hinge, on the trailing side. Neither style can choose the side,
-  // so the arrangement reverses the direction when `primaryEdge` names the other.
-  private var arrangementDirection: LayoutDirection {
-    let primaryLeads = model.arrangement != "overlay"
-    let reversed: Bool
-    switch model.primaryEdge {
-    case "leading": reversed = !primaryLeads
-    case "trailing": reversed = primaryLeads
-    default: reversed = false
-    }
-    guard reversed else { return layoutDirection }
-    return layoutDirection == .rightToLeft ? .leftToRight : .rightToLeft
+  // SwiftUI puts a split's primary pane on the leading side and cannot choose
+  // the side, so the split reverses the direction when `primaryEdge` is trailing.
+  private var splitDirection: LayoutDirection {
+    guard model.primaryEdge == "trailing" else { return inheritedLayoutDirection }
+    return inheritedLayoutDirection == .rightToLeft ? .leftToRight : .rightToLeft
   }
 
   @ViewBuilder var body: some View {
-#if RAV_HAS_ARRANGEMENT
+// Inspired from Expo: https://github.com/expo/expo/blob/1ef42ab2fc01d6cc8bb7d94c1c3e60be42a3731d/packages/expo-ui/ios/ArrangementViewView.swift#L16-L18
+// ArrangementView first ships in the iOS 27.1 SDK, whose SwiftUICore is 8.0.85.
+#if canImport(SwiftUICore, _version: 8.0.85)
     if #available(iOS 27.1, *) {
       nativeArrangement
-        .onHingeChange(isEnabled: model.observeHinge) { _, context in
+        .onHingeChange { _, context in
           guard let hinge = context.hinge else {
-            model.hingeChanged?(false, 0, "unknown")
+            model.sendHingeIfChanged(false, 0, "unknown")
             return
           }
           let status: String
@@ -140,7 +151,7 @@ private struct ArrangementContent: View {
           case .fullyOpen: status = "fullyOpen"
           default: status = "unknown"
           }
-          model.hingeChanged?(true, hinge.angle.radians, status)
+          model.sendHingeIfChanged(true, hinge.angle.radians, status)
         }
     } else {
       fallback
@@ -150,17 +161,38 @@ private struct ArrangementContent: View {
 #endif
   }
 
-#if RAV_HAS_ARRANGEMENT
+#if canImport(SwiftUICore, _version: 8.0.85)
   @available(iOS 27.1, *)
   @ViewBuilder private var nativeArrangement: some View {
     if model.arrangement == "overlay" {
-      ArrangementView { primary } secondary: { secondary }
-        .arrangementViewStyle(.overlay.axes(model.supportedAxes))
-        .environment(\.layoutDirection, arrangementDirection)
+      ArrangementView {
+        primary.overlayArrangementEdge(horizontalEdge(primary: true)).overlayArrangementEdge(verticalEdge(primary: true))
+      } secondary: {
+        secondary.overlayArrangementEdge(horizontalEdge(primary: false)).overlayArrangementEdge(verticalEdge(primary: false))
+      }
+      .arrangementViewStyle(.overlay.axes(model.supportedAxes))
     } else {
       ArrangementView { primary } secondary: { secondary }
         .arrangementViewStyle(.split.axes(model.supportedAxes))
-        .environment(\.layoutDirection, arrangementDirection)
+        .environment(\.layoutDirection, splitDirection)
+    }
+  }
+
+  // An overlay puts its primary pane after the hinge: on the trailing side, or
+  // below it. A pane given an edge takes it even when the other pane has it by
+  // default, so the secondary pane is given the opposite edge.
+  private func horizontalEdge(primary: Bool) -> HorizontalEdge? {
+    switch model.primaryEdge {
+    case "leading": primary ? .leading : .trailing
+    case "trailing": primary ? .trailing : .leading
+    default: nil
+    }
+  }
+  private func verticalEdge(primary: Bool) -> VerticalEdge? {
+    switch model.primaryVerticalEdge {
+    case "top": primary ? .top : .bottom
+    case "bottom": primary ? .bottom : .top
+    default: nil
     }
   }
 #endif
@@ -169,7 +201,6 @@ private struct ArrangementContent: View {
     if model.arrangement == "overlay" {
       ZStack { secondary; primary }
     } else {
-      // Deterministic compact fallback. The secondary React tree stays mounted.
       primary
     }
   }
@@ -183,11 +214,10 @@ public final class RNArrangementHost: UIView {
   @objc public var onHingeChange: ((Bool, Double, String) -> Void)? {
     didSet { model.hingeChanged = onHingeChange }
   }
-  @objc public var onPaneLayout: ((UIView, CGRect) -> Void)? {
+  @objc public var onPaneLayout: ((_ pane: UIView, _ frameInHost: CGRect) -> Void)? {
     didSet { model.paneLayout = onPaneLayout }
   }
-  /// The panes' frames in this view, and whether the secondary is shown.
-  @objc public var onPanesChange: ((CGRect, CGRect, Bool) -> Void)? {
+  @objc public var onPanesChange: ((_ primaryInHost: CGRect, _ secondaryInHost: CGRect, _ secondaryVisible: Bool) -> Void)? {
     didSet {
       model.panesChanged = onPanesChange.map { report in
         { primary, secondary in report(primary, secondary ?? .zero, secondary != nil) }
@@ -210,14 +240,11 @@ public final class RNArrangementHost: UIView {
     if model.primary !== primary { model.primary = primary }
     if model.secondary !== secondary { model.secondary = secondary }
   }
-  @objc public func configure(_ arrangement: String, axes: String, primaryEdge: String, observeHinge: Bool) {
+  @objc public func configure(_ arrangement: String, axes: String, primaryEdge: String, primaryVerticalEdge: String) {
     if model.arrangement != arrangement { model.arrangement = arrangement }
     if model.axes != axes { model.axes = axes }
     if model.primaryEdge != primaryEdge { model.primaryEdge = primaryEdge }
-    if model.observeHinge != observeHinge {
-      model.observeHinge = observeHinge
-      if !observeHinge { model.hingeChanged?(false, 0, "unknown") }
-    }
+    if model.primaryVerticalEdge != primaryVerticalEdge { model.primaryVerticalEdge = primaryVerticalEdge }
   }
   public override func layoutSubviews() {
     super.layoutSubviews()
@@ -226,7 +253,12 @@ public final class RNArrangementHost: UIView {
   }
   public override func didMoveToWindow() {
     super.didMoveToWindow()
-    if window == nil { detachController() } else { attachController() }
+    if window == nil {
+      detachController()
+    } else {
+      attachController()
+      model.reportNoHingeIfSilent()
+    }
   }
   private func attachController() {
     guard window != nil else { return }

@@ -1,0 +1,36 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 1.375rem;
+  padding: 0 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: normal;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ios {
+  --apple-system-blue: #007aff;
+  color: #0a62c9;
+  background: color-mix(in srgb, var(--apple-system-blue) 12%, transparent);
+}
+
+.android {
+  --android-green: #3ddc84;
+  color: #13814a;
+  background: color-mix(in srgb, var(--android-green) 16%, transparent);
+}
+
+:global(.dark) .ios {
+  --apple-system-blue: #0a84ff;
+  color: #6cb0ff;
+  background: color-mix(in srgb, var(--apple-system-blue) 18%, transparent);
+}
+
+:global(.dark) .android {
+  color: #5fe39b;
+  background: color-mix(in srgb, var(--android-green) 14%, transparent);
+}
