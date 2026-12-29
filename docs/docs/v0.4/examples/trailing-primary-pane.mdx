@@ -100,6 +100,8 @@ function StepsScreen() {
 
 The layout is `null` until the panes are first laid out, so the button stays hidden until then and doesn't flash on an unfolded device. If the device unfolds while the sheet is open, the example closes the sheet, because the calendar pane now shows the same thing.
 
+In this version, `onArrangementLayoutChange` can miss the first layout if it arrives very early. The button then stays hidden until the layout next changes. This is fixed in 0.6.
+
 Inside a pane, [`useArrangementLayout`](../api/use-arrangement-layout) returns the same layout.
 
 ## Screenshots
@@ -112,7 +114,7 @@ Inside a pane, [`useArrangementLayout`](../api/use-arrangement-layout) returns t
 | Half-open, tabletop         | The dashboard alone, with the Calendar button. On Android, it stays on the half above the hinge |
 
 <PostureShots
-  dir="examples/trailing-primary-pane"
+  publicFolder="examples/trailing-primary-pane"
   postures={[
     { file: 'closed', label: 'Closed' },
     { file: 'open', label: 'Open' },
