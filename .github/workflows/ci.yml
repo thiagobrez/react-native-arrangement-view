@@ -326,6 +326,7 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: |
           xcodebuild -workspace ios/consumer.xcworkspace -scheme consumer -configuration Debug -sdk iphonesimulator -derivedDataPath ios/build ONLY_ACTIVE_ARCH=YES -quiet
+          "$GITHUB_WORKSPACE/.github/consumer/check-linked.sh" ios/build/Build/Products/Debug-iphonesimulator/consumer.app
 
       # Expo's prebuild moves the same app from CocoaPods to Swift Package Manager.
       # Its SwiftPM build resolves expo-constants from the app root, where npm
@@ -352,6 +353,7 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: |
           xcodebuild -project ios/consumer.xcodeproj -scheme consumer -configuration Debug -sdk iphonesimulator -derivedDataPath ios/build/spm ONLY_ACTIVE_ARCH=YES -skipMacroValidation -skipPackagePluginValidation -IDEPackageEnablePrebuilts=NO -quiet
+          "$GITHUB_WORKSPACE/.github/consumer/check-linked.sh" ios/build/spm/Build/Products/Debug-iphonesimulator/consumer.app
 
       - name: Build for Android
         if: matrix.platform == 'android'
